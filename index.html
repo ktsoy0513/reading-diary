@@ -541,7 +541,7 @@ async function searchBooks(q){
  const [a,b]=await Promise.all([g,o]);const seen=new Set(),out=[];
  for(const x of [...a.filter(x=>x.img),...b.filter(x=>x.img),...a.filter(x=>!x.img),...b.filter(x=>!x.img)]){const k=(x.title+'|'+x.author).toLowerCase();if(x.title&&!seen.has(k)){seen.add(k);out.push(x)}}
  return {ok:a.length||b.length||(await Promise.all([g,o]).then(()=>true)),list:out.slice(0,10)}}
-function urlToData(u){return new Promise(res=>{const im=new Image();im.crossOrigin='anonymous';im.onload=()=>{try{const s=Math.min(1,420/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);c.getContext('2d').drawImage(im,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',.8))}catch(e){res('')}};im.onerror=()=>res('');im.src=u})}
+function urlToData(u){return new Promise(res=>{const im=new Image();im.crossOrigin='anonymous';im.onload=()=>{try{const s=Math.min(1,420/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);c.getContext('2d').drawImage(im,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',.8))}catch(e){res('')}};im.onerror=()=>res('');setTimeout(()=>res(''),8000);im.src=u})}
 view.addEventListener('submit',async e=>{const f=e.target.closest('[data-find]');if(!f)return;e.preventDefault();const q=f.querySelector('#fq').value.trim();if(!q)return;FS.q=q;FS.busy=true;FS.err='';FS.res=null;rerender();
  if(!navigator.onLine){FS.busy=false;FS.err='Нет интернета. Поиск заработает, когда появится сеть.';return rerender()}
  try{const r=await searchBooks(q);FS.res=r.list}catch(err){FS.err='Поиск сейчас недоступен. Заполните книгу вручную.'}
@@ -551,9 +551,10 @@ const A={
 
  findopen(d){P._find=d.v;FS.res=null;FS.err='';FS.q='';rerender();setTimeout(()=>document.getElementById('fq')?.focus(),30)},
  findclose(){P._find=null;FS.res=null;rerender()},
- async pick(d){const b=book(d.v),x=FS.res[+d.i];if(!b||!x)return;Object.assign(b,{title:x.title,author:x.author||b.author,released:String(x.year||b.released||''),pages:x.pages||b.pages,genre:b.genre||x.genre,summary:b.summary||x.summary});
-  if(x.img){const big=x.img.includes('openlibrary')?x.img.replace('-M.jpg','-L.jpg'):x.img.replace('zoom=1','zoom=2');const data=await urlToData(big)||await urlToData(x.img);if(data){b.cover=data;b.coverUrl=''}else{b.coverUrl=x.img;b.cover=''}}
-  P._find=null;FS.res=null;FS.q='';save();toast('Книга заполнена. Проверьте поля и поправьте, если нужно.');rerender()},
+async pick(d){const b=book(d.v),x=FS.res&&FS.res[+d.i];if(!b||!x)return;Object.assign(b,{title:x.title,author:x.author||b.author,released:String(x.year||b.released||''),pages:x.pages||b.pages,genre:b.genre||x.genre,summary:b.summary||x.summary});
+  if(x.img){b.coverUrl=x.img;b.cover=''}
+  P._find=null;FS.res=null;FS.q='';save();rerender();toast(x.img?'Книга заполнена, обложка сохраняется…':'Книга заполнена. Обложки в базе нет, её можно загрузить самой.');
+  if(x.img){const big=x.img.includes('openlibrary')?x.img.replace('-M.jpg','-L.jpg'):x.img.replace('zoom=1','zoom=2');const data=await urlToData(big)||await urlToData(x.img);if(data&&book(b.id)){b.cover=data;b.coverUrl='';save();if(location.hash=='#book-'+b.id)rerender()}}},
  uncover(d){const b=book(d.v);b.cover='';b.coverUrl='';save();rerender()},
  set(d){const o=R[d.r];o[d.f]=parse(d.v);if(d.h&&hooks[d.h])hooks[d.h](o);save();rerender()},
  toggle(d){const o=R[d.r];o[d.f]=!o[d.f];save();rerender()},
@@ -580,7 +581,7 @@ const A={
  dl(){try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'}));a.download='chitatelskiy-dnevnik-'+today()+'.json';document.body.appendChild(a);a.click();a.remove()}catch(e){toast('Скачивание здесь недоступно, используйте «Скопировать»')}},
  restore(){const t=document.getElementById('restore').value.trim();try{const o=JSON.parse(t);if(!o||!Array.isArray(o.books))throw 0;S=Object.assign(blank(),o);save();toast('Дневник восстановлен');location.hash='home';render()}catch(e){toast('Это не похоже на копию дневника')}}
 };
-view.addEventListener('click',e=>{const el=e.target.closest('[data-a]');if(!el||!view.contains(el))return;e.preventDefault();A[el.dataset.a]?.(el.dataset,el)});
+view.addEventListener('click',e=>{const el=e.target.closest('[data-a]');if(!el||!view.contains(el))return;e.preventDefault();if(el.dataset.a=='pick'){el.style.opacity=.5;el.disabled=true}A[el.dataset.a]?.(el.dataset,el)});
 render();
 if('serviceWorker' in navigator&&location.protocol=='https:'){try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}}
 }
